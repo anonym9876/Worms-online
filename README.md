@@ -23,7 +23,13 @@ Each shot ends the active brawler's turn after the projectile lands. The final t
 
 ## Known limitations
 
-This is the playable game foundation, not the complete feature set from the original development brief. It does not yet include AI, online or pass-and-play multiplayer, the campaign, a map/team editor, a persistent progression system, the requested weapon/world/mission/achievement counts, audio, or automated browser tests. The match currently runs as a local hot-seat game on one screen; online play and a backend are not required.
+This is the playable game foundation, not the complete feature set from the original development brief. It does not yet include AI, the campaign, a map/team editor, a persistent progression system, the requested weapon/world/mission/achievement counts, audio, or automated browser tests.
+
+## Online multiplayer
+
+Open the deployed GitHub Pages URL, select the `◎` button, and choose **Create a room**. Send the generated invite link to a friend and wait for them to join. The room host controls Team One (Sunny Side); the connected friend controls Team Two (Moon Beans).
+
+The browser connection is peer-to-peer through PeerJS. No application server or database is needed, but both players need internet access and the public PeerJS connection service must remain available.
 
 ## GitHub Pages
 

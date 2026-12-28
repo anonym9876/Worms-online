@@ -17,8 +17,11 @@
           <span class="brand-mark" aria-hidden="true">B</span>
           <span><strong>BURROW</strong><small>BRAWL · ISLAND RUMBLE</small></span>
         </a>
-        <div class="match-label"><span class="live-dot"></span> LOCAL MATCH <span class="divider">/</span> ROUND <b id="round">01</b></div>
-        <button id="restart" class="icon-button" type="button" aria-label="Restart match" title="Restart match (R)">↻</button>
+        <div class="match-label"><span class="live-dot"></span> <span id="match-mode">LOCAL MATCH</span> <span class="divider">/</span> ROUND <b id="round">01</b></div>
+        <div class="topbar-actions">
+          <button id="multiplayer" class="icon-button multiplayer-button" type="button" aria-label="Play online" title="Play online">◎</button>
+          <button id="restart" class="icon-button" type="button" aria-label="Restart match" title="Restart match (R)">↻</button>
+        </div>
       </header>
 
       <section class="arena" aria-label="Game arena">
@@ -62,6 +65,35 @@
         <button class="touch-fire" type="button" data-action="fire">FIRE ✦</button>
       </div>
     </main>
+    <dialog id="multiplayer-dialog" class="multiplayer-dialog">
+      <form method="dialog">
+        <div class="lobby-heading">
+          <div>
+            <p>ONLINE MATCH</p>
+            <h2>Play with a friend</h2>
+          </div>
+          <button class="icon-button lobby-close" value="cancel" aria-label="Close">×</button>
+        </div>
+        <div id="lobby-menu" class="lobby-menu">
+          <button id="host-match" class="lobby-option" type="button">
+            <span>01</span>
+            <div><strong>Create a room</strong><small>You host the match</small></div>
+          </button>
+          <div class="join-row">
+            <label for="room-code">Room code</label>
+            <div>
+              <input id="room-code" type="text" maxlength="12" autocomplete="off" placeholder="BRAWL-XXXX">
+              <button id="join-match" type="button">Join</button>
+            </div>
+          </div>
+        </div>
+        <div id="lobby-status" class="lobby-status" hidden>
+          <p id="lobby-status-text"></p>
+          <button id="copy-room" class="primary-button" type="button">COPY INVITE LINK <span>↗</span></button>
+        </div>
+      </form>
+    </dialog>
+    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
     <script type="module" src="./js/game.js"></script>
   </body>
 </html>

@@ -26,6 +26,13 @@ let power = 0.72;
 let moving = 0;
 let aimDirection = 0;
 let celebration = 0;
+let craters = [];
+let multiplayer = null;
+let peer = null;
+let connection = null;
+let localTeam = 0;
+let isGuest = false;
+let lastSnapshot = 0;
 
 const ui = {
   round: document.querySelector("#round"),
@@ -37,7 +44,15 @@ const ui = {
   fire: document.querySelector("#fire"),
   result: document.querySelector("#result"),
   resultTitle: document.querySelector("#result-title"),
-  resultCopy: document.querySelector("#result-copy")
+  resultCopy: document.querySelector("#result-copy"),
+  matchMode: document.querySelector("#match-mode"),
+  multiplayer: document.querySelector("#multiplayer"),
+  dialog: document.querySelector("#multiplayer-dialog"),
+  lobbyMenu: document.querySelector("#lobby-menu"),
+  lobbyStatus: document.querySelector("#lobby-status"),
+  lobbyStatusText: document.querySelector("#lobby-status-text"),
+  roomCode: document.querySelector("#room-code"),
+  copyRoom: document.querySelector("#copy-room")
 };
 
 function randomBetween(min, max) {
@@ -79,6 +94,8 @@ function surfaceY(x) {
 
 function newMatch() {
   makeTerrain();
+  craters = [];
+  localTeam = 0;
   worms = [
     { team: 0, name: "Pip", x: 180, hp: 100, angle: -0.72, alive: true, phase: 0 },
     { team: 0, name: "Marmalade", x: 278, hp: 100, angle: -0.8, alive: true, phase: 0 },
@@ -141,8 +158,16 @@ function canAct() {
   return !gameOver && !shot && activeWorm()?.alive;
 }
 
+function canLocalAct() {
+  return canAct() && (!multiplayer || (multiplayer === "host" && localTeam === activeWorm()?.team) || (multiplayer === "guest" && localTeam === activeWorm()?.team));
+}
+
 function fire() {
-  if (!canAct()) return;
+  if (!canLocalAct()) return;
+  if (isGuest) {
+    connection?.send({ type: "action", action: "fire" });
+    return;
+  }
   const worm = activeWorm();
   const muzzleX = worm.x + Math.cos(aim) * 19;
   const muzzleY = worm.y - 5 + Math.sin(aim) * 19;
@@ -160,6 +185,7 @@ function fire() {
 
 function explode(x, y) {
   const radius = 62;
+  craters.push({ x, y, radius });
   const bounds = terrainCtx.getImageData(
     Math.max(0, Math.floor(x - radius)), Math.max(0, Math.floor(y - radius)),
     Math.min(WIDTH, Math.ceil(x + radius)) - Math.max(0, Math.floor(x - radius)),
@@ -227,6 +253,7 @@ function advanceTurn() {
     current = (current + 1) % worms.length;
     if (worms[current].alive) break;
   }
+  localTeam = 0;
   turn++;
   wind = Math.round(randomBetween(-15, 15));
   aim = worms[current].angle;
@@ -365,6 +392,7 @@ function draw() {
 }
 
 function update(dt) {
+  if (isGuest) return;
   if (shot) {
     shot.life += dt;
     shot.vx += wind * 2.2 * dt;
@@ -378,7 +406,7 @@ function update(dt) {
       const hitWorm = worms.some(worm => worm.alive && Math.hypot(worm.x - shot.x, worm.y - shot.y) < 14);
       if (pixels[3] > 0 || hitWorm) explode(shot.x, shot.y);
     }
-  } else if (canAct()) {
+  } else if (canLocalAct()) {
     const worm = activeWorm();
     if (moving) {
       worm.x = Math.max(30, Math.min(WIDTH - 30, worm.x + moving * 83 * dt));
@@ -390,7 +418,7 @@ function update(dt) {
       worm.angle = aim;
     }
   }
-  if (canAct()) {
+  if (canLocalAct()) {
     power = .66 + (Math.sin(performance.now() / 1000 * 2) + 1) * .13;
     ui.power.textContent = `${Math.round(power * 100)}%`;
     ui.powerFill.style.width = `${Math.round(power * 100)}%`;
@@ -401,12 +429,25 @@ function frame(timestamp) {
   const dt = Math.min(.035, (timestamp - lastFrame) / 1000 || 0);
   lastFrame = timestamp;
   update(dt);
+  if (multiplayer === "host" && timestamp - lastSnapshot >= 100) {
+    sendSnapshot();
+    lastSnapshot = timestamp;
+  }
   draw();
   requestAnimationFrame(frame);
 }
 
 function setKey(key, down) {
   const normalized = key.toLowerCase();
+  if (isGuest) {
+    const action = normalized === "a" || normalized === "arrowleft" ? "left"
+      : normalized === "d" || normalized === "arrowright" ? "right"
+      : normalized === "w" || normalized === "arrowup" ? "aim-up"
+      : normalized === "s" || normalized === "arrowdown" ? "aim-down"
+      : null;
+    if (action) connection?.send({ type: "action", action, down });
+    return;
+  }
   if (["a", "arrowleft"].includes(normalized)) moving = down ? -1 : (moving === -1 ? 0 : moving);
   if (["d", "arrowright"].includes(normalized)) moving = down ? 1 : (moving === 1 ? 0 : moving);
   if (["arrowup", "w"].includes(normalized)) aimDirection = down ? -1 : (aimDirection === -1 ? 0 : aimDirection);
@@ -417,14 +458,20 @@ window.addEventListener("keydown", (event) => {
   if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(event.key)) event.preventDefault();
   if (event.repeat) return;
   setKey(event.key, true);
-  if (event.key === " ") fire();
-  if (event.key.toLowerCase() === "r") newMatch();
+  if (event.key === " ") {
+    if (isGuest) connection?.send({ type: "action", action: "fire" });
+    else fire();
+  }
+  if (event.key.toLowerCase() === "r") restartMatch();
 });
 window.addEventListener("keyup", (event) => setKey(event.key, false));
 window.addEventListener("blur", () => { moving = 0; aimDirection = 0; });
-ui.fire.addEventListener("click", fire);
-document.querySelector("#restart").addEventListener("click", newMatch);
-document.querySelector("#play-again").addEventListener("click", newMatch);
+ui.fire.addEventListener("click", () => {
+  if (isGuest) connection?.send({ type: "action", action: "fire" });
+  else fire();
+});
+document.querySelector("#restart").addEventListener("click", restartMatch);
+document.querySelector("#play-again").addEventListener("click", restartMatch);
 for (const button of document.querySelectorAll("[data-action]")) {
   const action = button.dataset.action;
   const key = { left: "a", right: "d", "aim-up": "ArrowUp", "aim-down": "ArrowDown" }[action];
@@ -432,6 +479,225 @@ for (const button of document.querySelectorAll("[data-action]")) {
     button.addEventListener("pointerdown", (event) => { event.preventDefault(); setKey(key, true); });
     for (const name of ["pointerup", "pointercancel", "pointerleave"]) button.addEventListener(name, () => setKey(key, false));
   } else button.addEventListener("click", fire);
+}
+
+function restartMatch() {
+  if (isGuest) {
+    connection?.send({ type: "action", action: "restart" });
+  } else {
+    newMatch();
+    if (multiplayer === "host") sendSnapshot();
+  }
+}
+
+function clearSyncedCraters() {
+  makeTerrain();
+  for (const crater of craters) {
+    const radius = crater.radius ?? 62;
+    const left = Math.max(0, Math.floor(crater.x - radius));
+    const top = Math.max(0, Math.floor(crater.y - radius));
+    const right = Math.min(WIDTH, Math.ceil(crater.x + radius));
+    const bottom = Math.min(HEIGHT, Math.ceil(crater.y + radius));
+    const image = terrainCtx.getImageData(left, top, right - left, bottom - top);
+    for (let py = 0; py < image.height; py++) {
+      for (let px = 0; px < image.width; px++) {
+        const worldX = left + px;
+        const worldY = top + py;
+        if ((worldX - crater.x) ** 2 + (worldY - crater.y) ** 2 < radius ** 2) {
+          image.data[(py * image.width + px) * 4 + 3] = 0;
+        }
+      }
+    }
+    terrainCtx.putImageData(image, left, top);
+  }
+  const terrainPixels = terrainCtx.getImageData(0, 0, WIDTH, HEIGHT).data;
+  for (let x = 0; x < WIDTH; x++) {
+    let surface = HEIGHT;
+    for (let y = 0; y < HEIGHT; y++) {
+      if (terrainPixels[(y * WIDTH + x) * 4 + 3] > 0) {
+        surface = y;
+        break;
+      }
+    }
+    terrainSurface[x] = surface;
+  }
+}
+
+function getSnapshot() {
+  return {
+    worms,
+    current,
+    shot,
+    turn,
+    gameOver,
+    wind,
+    aim,
+    power,
+    celebration,
+    craters
+  };
+}
+
+function sendSnapshot() {
+  if (connection?.open) connection.send({ type: "state", state: getSnapshot() });
+}
+
+function applySnapshot(state) {
+  const syncedCraters = state.craters ?? [];
+  if (syncedCraters.length !== craters.length) {
+    craters = syncedCraters;
+    clearSyncedCraters();
+  }
+  worms = state.worms;
+  current = state.current;
+  shot = state.shot;
+  turn = state.turn;
+  gameOver = state.gameOver;
+  wind = state.wind;
+  aim = state.aim;
+  power = state.power;
+  celebration = state.celebration;
+  craters = syncedCraters;
+  ui.result.hidden = !gameOver;
+  if (gameOver) {
+    const livingTeams = new Set(worms.filter(worm => worm.alive).map(worm => worm.team));
+    const winner = livingTeams.size ? teams[[...livingTeams][0]].name : "Nobody";
+    ui.resultTitle.textContent = livingTeams.size ? `${winner.toUpperCase()} WINS!` : "A DRAW!";
+    ui.resultCopy.textContent = livingTeams.size ? "The island belongs to your team." : "Everybody got a little too excited.";
+  }
+  updateHud();
+}
+
+function handleHostAction(message) {
+  if (message.type !== "action") return;
+  if (activeWorm()?.team !== 1) return;
+  const previousLocalTeam = localTeam;
+  if (message.action === "fire") {
+    localTeam = 1;
+    fire();
+    localTeam = previousLocalTeam;
+  } else if (message.action === "restart") {
+    newMatch();
+  } else if (message.action === "left") {
+    moving = message.down ? -1 : (moving === -1 ? 0 : moving);
+    localTeam = message.down ? 1 : 0;
+  } else if (message.action === "right") {
+    moving = message.down ? 1 : (moving === 1 ? 0 : moving);
+    localTeam = message.down ? 1 : 0;
+  } else if (message.action === "aim-up") {
+    aimDirection = message.down ? -1 : (aimDirection === -1 ? 0 : aimDirection);
+    localTeam = message.down ? 1 : 0;
+  } else if (message.action === "aim-down") {
+    aimDirection = message.down ? 1 : (aimDirection === 1 ? 0 : aimDirection);
+    localTeam = message.down ? 1 : 0;
+  }
+  sendSnapshot();
+}
+
+function showLobbyStatus(text) {
+  ui.lobbyMenu.hidden = true;
+  ui.lobbyStatus.hidden = false;
+  ui.lobbyStatusText.textContent = text;
+}
+
+function makeRoomCode() {
+  const value = crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase();
+  return `BRAWL-${value.slice(-4).padStart(4, "0")}`;
+}
+
+function inviteUrl(code) {
+  const url = new URL(location.href);
+  url.searchParams.set("room", code);
+  return url.toString();
+}
+
+function hostMatch() {
+  if (!window.Peer) {
+    showLobbyStatus("Online multiplayer could not load. Check your internet connection and try again.");
+    return;
+  }
+  const code = makeRoomCode();
+  showLobbyStatus(`Creating room ${code}...`);
+  peer = new Peer(code, { secure: true });
+  peer.on("open", () => {
+    const url = inviteUrl(code);
+    history.replaceState({}, "", url);
+    multiplayer = "host";
+    localTeam = 0;
+    isGuest = false;
+    ui.matchMode.textContent = "ONLINE · HOST";
+    showLobbyStatus(`Room ready: ${code}\nSend the invite link to your friend.`);
+  });
+  peer.on("connection", (incoming) => {
+    connection = incoming;
+    connection.on("open", () => {
+      ui.dialog.close();
+      sendSnapshot();
+    });
+    connection.on("data", handleHostAction);
+  });
+  peer.on("error", (error) => {
+    showLobbyStatus(`Could not create the room: ${error.type || "connection error"}`);
+  });
+}
+
+function joinMatch(code) {
+  code = code.trim().toUpperCase();
+  if (!code) return;
+  if (!window.Peer) {
+    showLobbyStatus("Online multiplayer could not load. Check your internet connection and try again.");
+    return;
+  }
+  showLobbyStatus(`Connecting to room ${code}...`);
+  peer = new Peer({ secure: true });
+  peer.on("open", () => {
+    connection = peer.connect(code, { reliable: true });
+    connection.on("open", () => {
+      multiplayer = "guest";
+      isGuest = true;
+      localTeam = 1;
+      ui.matchMode.textContent = "ONLINE · GUEST";
+      history.replaceState({}, "", inviteUrl(code));
+      ui.dialog.close();
+    });
+    connection.on("data", (message) => {
+      if (message.type === "state") applySnapshot(message.state);
+    });
+    connection.on("close", () => {
+      multiplayer = null;
+      isGuest = false;
+      localTeam = 0;
+      ui.matchMode.textContent = "LOCAL MATCH";
+      setStatus("FRIEND DISCONNECTED");
+    });
+  });
+  peer.on("error", (error) => {
+    showLobbyStatus(`Could not join the room: ${error.type || "connection error"}`);
+  });
+}
+
+ui.multiplayer.addEventListener("click", () => {
+  ui.lobbyMenu.hidden = false;
+  ui.lobbyStatus.hidden = true;
+  ui.dialog.showModal();
+});
+document.querySelector("#host-match").addEventListener("click", hostMatch);
+document.querySelector("#join-match").addEventListener("click", () => joinMatch(ui.roomCode.value));
+ui.roomCode.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") joinMatch(ui.roomCode.value);
+});
+ui.copyRoom.addEventListener("click", async () => {
+  const code = new URL(location.href).searchParams.get("room");
+  if (!code) return;
+  await navigator.clipboard?.writeText(inviteUrl(code));
+  ui.lobbyStatusText.textContent = `Invite link copied. Send it to your friend. Room: ${code}`;
+});
+
+const roomFromUrl = new URL(location.href).searchParams.get("room");
+if (roomFromUrl) {
+  ui.roomCode.value = roomFromUrl.toUpperCase();
+  ui.dialog.showModal();
+  joinMatch(roomFromUrl);
 }
 
 newMatch();

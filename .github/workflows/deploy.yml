@@ -56,14 +56,7 @@ jobs:
       - name: Upload static game
         uses: actions/upload-pages-artifact@v5.0.1
         with:
-          path: |
-            index.html
-            css/
-            js/
-            assets/
-            manifest.webmanifest
-            service-worker.js
-            .nojekyll
+          path: .
           include-hidden-files: true
       - name: Deploy to GitHub Pages
         id: deployment
