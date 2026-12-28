@@ -27,7 +27,7 @@ This is the playable game foundation, not the complete feature set from the orig
 
 ## GitHub Pages
 
-In the repository settings, open **Pages**, select **Deploy from a branch**, choose the `main` branch and `/ (root)`, and save. GitHub Pages will serve `index.html` from the repository root. All runtime references are relative, so publishing below a repository path works.
+In the repository settings, open **Pages** and select **GitHub Actions** as the build and deployment source. The workflow at `.github/workflows/deploy.yml` checks the JavaScript and required static files, then publishes the game on pushes to `main` (or when started manually). All runtime references are relative, so publishing below a repository path works.
 
 The service worker caches the game shell after its first successful load. Browsers only allow service workers on HTTPS (or localhost); the game itself can still run when served without service-worker support.
 

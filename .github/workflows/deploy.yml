@@ -1,0 +1,70 @@
+name: Validate and deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7.0.1
+      - name: Validate game files
+        run: |
+          node --check js/game.js
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          required = [
+              "index.html",
+              "css/game.css",
+              "js/game.js",
+              "assets/icons/burrow.svg",
+              "manifest.webmanifest",
+              "service-worker.js",
+          ]
+          missing = [path for path in required if not Path(path).is_file()]
+          if missing:
+              raise SystemExit(f"Missing game files: {', '.join(missing)}")
+          json.loads(Path("manifest.webmanifest").read_text())
+          print("Static game files and web manifest are valid.")
+          PY
+
+  deploy:
+    needs: validate
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7.0.1
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6.0.0
+      - name: Upload static game
+        uses: actions/upload-pages-artifact@v5.0.1
+        with:
+          path: |
+            index.html
+            css/
+            js/
+            assets/
+            manifest.webmanifest
+            service-worker.js
+            .nojekyll
+          include-hidden-files: true
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5.0.1
