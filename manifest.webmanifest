@@ -1,0 +1,18 @@
+{
+  "name": "Burrow Brawl — Island Rumble",
+  "short_name": "Burrow Brawl",
+  "description": "A colorful, turn-based artillery game.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101b25",
+  "theme_color": "#101b25",
+  "icons": [
+    {
+      "src": "./assets/icons/burrow.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

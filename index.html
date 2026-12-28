@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#101b28">
+    <meta name="description" content="A colorful, turn-based artillery game. Aim, fire, and reshape the island.">
+    <title>Burrow Brawl — Island Rumble</title>
+    <link rel="icon" href="./assets/icons/burrow.svg" type="image/svg+xml">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="stylesheet" href="./css/game.css">
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="Burrow Brawl home">
+          <span class="brand-mark" aria-hidden="true">B</span>
+          <span><strong>BURROW</strong><small>BRAWL · ISLAND RUMBLE</small></span>
+        </a>
+        <div class="match-label"><span class="live-dot"></span> LOCAL MATCH <span class="divider">/</span> ROUND <b id="round">01</b></div>
+        <button id="restart" class="icon-button" type="button" aria-label="Restart match" title="Restart match (R)">↻</button>
+      </header>
+
+      <section class="arena" aria-label="Game arena">
+        <canvas id="game" width="1000" height="600" aria-label="Game field. Use the controls below to move, aim and fire."></canvas>
+        <div class="arena-top">
+          <div class="wind-card"><span class="wind-icon" aria-hidden="true">〰</span><span class="wind-copy">BREEZE <b id="wind">→ 08</b></span></div>
+          <div class="phase-chip" id="phase">YOUR TURN</div>
+          <div class="terrain-chip"><span aria-hidden="true">◈</span> ISLAND 01</div>
+        </div>
+        <div class="arena-bottom">
+          <span class="hint"><kbd>A</kbd><kbd>D</kbd> MOVE <i>·</i> <kbd>↑</kbd><kbd>↓</kbd> AIM <i>·</i> <kbd>SPACE</kbd> FIRE</span>
+          <span class="shot-status" id="status">TAKE YOUR SHOT</span>
+        </div>
+        <div class="result-overlay" id="result" hidden>
+          <div class="result-card"><span class="result-emblem">✦</span><p class="eyebrow">ISLAND RUMBLE</p><h1 id="result-title">VICTORY!</h1><p id="result-copy">The island is yours.</p><button id="play-again" class="primary-button" type="button">PLAY AGAIN <span>↗</span></button></div>
+        </div>
+      </section>
+
+      <section class="dashboard" aria-label="Match controls and teams">
+        <div class="team-card team-coral" id="team-card-0">
+          <div class="team-heading"><span class="team-icon">✿</span><div><p>TEAM ONE</p><h2>Sunny Side</h2></div><span class="team-turn" id="team-turn-0">YOUR TEAM</span></div>
+          <div class="worm-list" id="team-0"></div>
+        </div>
+        <div class="control-card">
+          <div class="weapon-heading"><span class="weapon-icon">✹</span><div><p>SELECTED GADGET</p><h2>Pop Rocket <span>∞</span></h2></div></div>
+          <p class="weapon-desc">A bouncy burst of paint. Reshapes the ground and sends rivals flying.</p>
+          <div class="power-row"><span>LAUNCH POWER</span><b id="power-label">72%</b></div>
+          <div class="power-track"><span id="power-fill"></span></div>
+          <button class="fire-button" id="fire" type="button"><span>✦</span> FIRE AWAY <kbd>SPACE</kbd></button>
+        </div>
+        <div class="team-card team-blue" id="team-card-1">
+          <div class="team-heading"><span class="team-icon">✦</span><div><p>TEAM TWO</p><h2>Moon Beans</h2></div><span class="team-turn" id="team-turn-1">RIVALS</span></div>
+          <div class="worm-list" id="team-1"></div>
+        </div>
+      </section>
+
+      <footer class="footer"><span>BUILT FOR BIG BOOMS &amp; LITTLE WORMS</span><span>NO DOWNLOAD · JUST BRAWL <b>✦</b></span></footer>
+      <div class="mobile-controls" aria-label="Touch controls">
+        <div class="touch-group"><button type="button" data-action="left" aria-label="Move left">←</button><button type="button" data-action="right" aria-label="Move right">→</button></div>
+        <div class="touch-group"><button type="button" data-action="aim-up" aria-label="Aim higher">＋</button><button type="button" data-action="aim-down" aria-label="Aim lower">−</button></div>
+        <button class="touch-fire" type="button" data-action="fire">FIRE ✦</button>
+      </div>
+    </main>
+    <script type="module" src="./js/game.js"></script>
+  </body>
+</html>
