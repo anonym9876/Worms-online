@@ -1,0 +1,132 @@
+:root {
+  color-scheme: dark;
+  --ink: #edf2eb;
+  --muted: #8c9a9c;
+  --panel: #172430;
+  --line: #30404a;
+  --coral: #ff886d;
+  --blue: #70c4e7;
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; color: var(--ink); background: #101b25; }
+button { font: inherit; }
+.shell { width: min(1120px, calc(100% - 48px)); margin: 0 auto; padding: 22px 0 16px; }
+.topbar { display: flex; align-items: center; justify-content: space-between; height: 54px; margin-bottom: 17px; }
+.brand { display: inline-flex; gap: 11px; align-items: center; color: var(--ink); text-decoration: none; }
+.brand-mark { display: grid; width: 39px; height: 39px; place-items: center; border: 1px solid #536a64; border-radius: 12px 12px 12px 4px; background: #273b37; color: #b7e39d; font-size: 23px; font-weight: 700; }
+.brand strong { display: block; font-size: 16px; letter-spacing: 2px; line-height: 1.15; }
+.brand small { display: block; margin-top: 3px; color: #9baaab; font: 9px ui-monospace, monospace; letter-spacing: 1.2px; }
+.match-label, .footer, .hint, .shot-status, .terrain-chip { font: 10px ui-monospace, monospace; letter-spacing: 1px; }
+.match-label { color: #b8c5c4; }
+.match-label b { color: var(--ink); }
+.live-dot { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #b0dc86; box-shadow: 0 0 9px #b0dc8670; }
+.divider { padding: 0 10px; color: #506066; }
+.icon-button { width: 39px; height: 39px; border: 1px solid var(--line); border-radius: 11px; background: #192833; color: #d3dddb; cursor: pointer; font-size: 24px; }
+.icon-button:hover { border-color: #83988e; color: #c1eaa6; }
+.arena { position: relative; overflow: hidden; aspect-ratio: 5 / 3; border: 1px solid #344650; border-radius: 16px; background: #9bd3d9; box-shadow: 0 18px 48px #07101870; }
+#game { display: block; width: 100%; height: 100%; }
+.arena-top { position: absolute; top: 16px; left: 16px; right: 16px; display: flex; align-items: flex-start; justify-content: space-between; pointer-events: none; }
+.wind-card, .phase-chip, .terrain-chip { display: flex; align-items: center; gap: 9px; min-height: 35px; padding: 0 11px; border: 1px solid #38515a9c; border-radius: 8px; background: #101e26cf; color: #d7e3de; }
+.wind-icon { color: #c6efae; font-size: 18px; }
+.wind-copy { color: #9fb0ad; font-size: 9px; letter-spacing: .8px; }
+.wind-copy b { display: inline-block; margin-left: 6px; color: #e4eee6; font-size: 10px; }
+.phase-chip { min-height: 29px; margin-top: 3px; border-color: #d2f29b55; color: #e0f6b6; background: #263d2ac9; font-size: 9px; }
+.terrain-chip { color: #b8c8c0; font-size: 9px; }
+.terrain-chip span { color: #d4efad; }
+.arena-bottom { position: absolute; bottom: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; padding: 30px 18px 13px; background: linear-gradient(transparent, #111e25d9); pointer-events: none; }
+.hint { display: flex; align-items: center; gap: 5px; color: #e0e9df; font-size: 9px; }
+kbd { display: inline-grid; min-width: 17px; height: 18px; place-items: center; padding: 0 4px; border: 1px solid #d5e0dc66; border-radius: 4px; color: #f0f3e7; background: #1c2a30b8; font: 9px ui-monospace, monospace; }
+.hint i { margin: 0 3px; color: #7d8f8c; font-style: normal; }
+.shot-status { color: #b8e3a1; font-size: 9px; }
+.dashboard { display: grid; grid-template-columns: 1fr 1.04fr 1fr; gap: 12px; margin-top: 13px; }
+.team-card, .control-card { min-width: 0; min-height: 170px; padding: 15px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.team-heading, .weapon-heading { display: flex; align-items: center; gap: 10px; }
+.team-icon { display: grid; width: 33px; height: 33px; flex: 0 0 auto; place-items: center; border: 1px solid #f98b7250; border-radius: 10px; color: var(--coral); background: #59382e6b; font-size: 17px; }
+.team-blue .team-icon { border-color: #66c5e74f; color: var(--blue); background: #24424b8c; }
+.team-heading p, .weapon-heading p { margin: 0 0 2px; color: #93a2a3; font: 9px ui-monospace, monospace; letter-spacing: 1px; }
+.team-heading h2, .weapon-heading h2 { margin: 0; font-size: 14px; letter-spacing: -.3px; }
+.team-turn { margin-left: auto; color: #a4b2b0; font: 8px ui-monospace, monospace; letter-spacing: .8px; }
+.team-coral .team-turn { color: var(--coral); }
+.team-blue .team-turn { color: var(--blue); }
+.worm-list { display: grid; gap: 8px; margin-top: 13px; }
+.worm-row { display: grid; grid-template-columns: minmax(0, 1fr) 65px 26px; align-items: center; gap: 8px; color: #c5d0ca; font-size: 10px; }
+.worm-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.health-track, .power-track { overflow: hidden; height: 5px; border-radius: 8px; background: #34434a; }
+.health-track span, .power-track span { display: block; height: 100%; border-radius: inherit; background: var(--coral); transition: width .3s ease; }
+.team-blue .health-track span { background: var(--blue); }
+.health-value { color: #a9b5b1; font: 9px ui-monospace, monospace; text-align: right; }
+.worm-row.is-active .worm-name { color: #fff; font-weight: 700; }
+.worm-row.is-out { opacity: .38; }
+.control-card { padding: 15px 16px 13px; }
+.weapon-icon { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border: 1px solid #c6eb8c45; border-radius: 10px; color: #d7f09e; background: #394631; font-size: 18px; }
+.weapon-heading h2 { font-size: 14px; }
+.weapon-heading h2 span { margin-left: 3px; color: #a8d87d; font-size: 12px; }
+.weapon-desc { margin: 10px 0 11px; color: #a2b0ad; font-size: 10px; line-height: 1.4; }
+.power-row { display: flex; justify-content: space-between; margin-bottom: 5px; color: #899a99; font: 8px ui-monospace, monospace; letter-spacing: .8px; }
+.power-row b { color: #dce8d3; }
+.power-track { height: 4px; }
+.power-track span { width: 72%; background: #c4e88b; }
+.fire-button, .primary-button { display: flex; width: 100%; align-items: center; justify-content: center; gap: 9px; margin-top: 12px; padding: 10px 12px; border: 0; border-radius: 8px; background: #c8ed91; color: #1d2b24; cursor: pointer; font-size: 10px; font-weight: 700; letter-spacing: 1px; transition: background .15s, transform .15s; }
+.fire-button:hover, .primary-button:hover { transform: translateY(-1px); background: #dbf5ab; }
+.fire-button:disabled { opacity: .48; cursor: not-allowed; transform: none; }
+.fire-button kbd { height: 17px; margin-left: auto; border-color: #24362445; color: #31432e; background: #ffffff52; }
+.footer { display: flex; justify-content: space-between; margin-top: 14px; color: #65777a; font-size: 8px; letter-spacing: .8px; }
+.footer b { color: #c8e992; }
+.result-overlay { position: absolute; inset: 0; display: grid; place-items: center; background: #101c24a8; backdrop-filter: blur(5px); }
+.result-overlay[hidden] { display: none; }
+.result-card { width: min(350px, calc(100% - 34px)); padding: 25px; border: 1px solid #64766d; border-radius: 16px; background: #17262eeF; box-shadow: 0 20px 60px #101c2480; text-align: center; }
+.result-emblem { color: #ccef93; font-size: 26px; }
+.eyebrow { margin: 8px 0; color: #a2b2aa; font: 9px ui-monospace, monospace; letter-spacing: 1.5px; }
+.result-card h1 { margin: 0; font-size: 30px; letter-spacing: 1px; }
+.result-card > p:last-of-type { color: #afbdba; font-size: 13px; }
+.mobile-controls { display: none; }
+
+@media (max-width: 760px) {
+  .shell { width: min(100% - 24px, 600px); padding-top: 10px; }
+  .topbar { margin-bottom: 10px; }
+  .match-label { font-size: 8px; letter-spacing: .4px; }
+  .match-label .divider { padding: 0 4px; }
+  .arena { border-radius: 11px; }
+  .arena-top { top: 8px; left: 8px; right: 8px; }
+  .wind-card, .terrain-chip { min-height: 27px; padding: 0 7px; gap: 5px; }
+  .phase-chip { min-height: 24px; margin-top: 1px; padding: 0 7px; font-size: 7px; }
+  .wind-copy, .terrain-chip { font-size: 7px; }
+  .wind-icon { font-size: 14px; }
+  .arena-bottom { padding: 21px 9px 7px; }
+  .hint { gap: 3px; font-size: 7px; letter-spacing: .3px; }
+  .hint kbd { min-width: 14px; height: 15px; padding: 0 2px; font-size: 7px; }
+  .shot-status { font-size: 7px; }
+  .dashboard { grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .team-card, .control-card { min-height: 0; padding: 11px; }
+  .control-card { grid-column: 1 / -1; grid-row: 2; }
+  .team-heading { gap: 7px; }
+  .team-icon { width: 27px; height: 27px; }
+  .team-heading h2 { font-size: 12px; }
+  .team-heading p { font-size: 7px; }
+  .team-turn { font-size: 6px; }
+  .worm-list { gap: 7px; margin-top: 10px; }
+  .worm-row { grid-template-columns: minmax(0, 1fr) 42px 22px; gap: 5px; font-size: 9px; }
+  .weapon-desc { margin: 7px 0; }
+  .fire-button { margin-top: 8px; }
+  .footer { margin-top: 10px; font-size: 6px; }
+  .mobile-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 0; }
+  .touch-group { display: flex; gap: 5px; }
+  .mobile-controls button { min-width: 42px; min-height: 38px; border: 1px solid #40535b; border-radius: 9px; background: #1c2b35; color: #e5eee7; touch-action: manipulation; }
+  .mobile-controls button:active { background: #354a45; }
+  .mobile-controls .touch-fire { flex: 1; border-color: #b4d87d; background: #c8ed91; color: #1d2b24; font-size: 10px; font-weight: 700; letter-spacing: .6px; }
+}
+
+@media (max-width: 380px) {
+  .brand strong { font-size: 13px; }
+  .brand small { font-size: 7px; }
+  .brand-mark { width: 34px; height: 34px; }
+  .terrain-chip { display: none; }
+  .team-card { padding: 9px; }
+  .team-turn { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
