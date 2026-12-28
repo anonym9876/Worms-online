@@ -2,6 +2,7 @@ const WIDTH = 1000;
 const HEIGHT = 600;
 const GRAVITY = 240;
 const MAX_TURNS = 30;
+const TURN_ORDER = [0, 2, 1, 3];
 const canvas = document.querySelector("#game");
 const ctx = canvas.getContext("2d", { alpha: false });
 const terrainCanvas = document.createElement("canvas");
@@ -32,6 +33,8 @@ let peer = null;
 let connection = null;
 let localTeam = 0;
 let isGuest = false;
+let remoteAction = false;
+const remoteControls = new Set();
 let lastSnapshot = 0;
 
 const ui = {
@@ -96,6 +99,10 @@ function newMatch() {
   makeTerrain();
   craters = [];
   localTeam = 0;
+  moving = 0;
+  aimDirection = 0;
+  remoteAction = false;
+  remoteControls.clear();
   worms = [
     { team: 0, name: "Pip", x: 180, hp: 100, angle: -0.72, alive: true, phase: 0 },
     { team: 0, name: "Marmalade", x: 278, hp: 100, angle: -0.8, alive: true, phase: 0 },
@@ -120,15 +127,23 @@ function setStatus(text) {
 }
 
 function updateHud() {
-  ui.round.textContent = String(Math.floor(turn / 2) + 1).padStart(2, "0");
+  ui.round.textContent = String(Math.floor(turn / TURN_ORDER.length) + 1).padStart(2, "0");
   ui.wind.textContent = `${wind < 0 ? "←" : "→"} ${String(Math.abs(wind)).padStart(2, "0")}`;
-  ui.phase.textContent = shot ? "PROJECTILE IN FLIGHT" : `${teams[worms[current]?.team ?? 0].name.toUpperCase()} TURN`;
-  ui.fire.disabled = Boolean(shot) || gameOver;
+  const activeTeam = worms[current]?.team ?? 0;
+  const isPlayersTurn = !multiplayer || activeTeam === localTeam;
+  ui.phase.textContent = shot ? "PROJECTILE IN FLIGHT" : multiplayer
+    ? (isPlayersTurn ? "YOUR TURN" : "FRIEND'S TURN")
+    : `${teams[activeTeam].name.toUpperCase()} TURN`;
+  ui.fire.disabled = !canLocalAct();
   ui.power.textContent = `${Math.round(power * 100)}%`;
   ui.powerFill.style.width = `${Math.round(power * 100)}%`;
   for (let team = 0; team < 2; team++) {
-    document.querySelector(`#team-turn-${team}`).textContent = team === worms[current]?.team && !gameOver ? "YOUR TEAM" : "RIVALS";
-    document.querySelector(`#team-card-${team}`).classList.toggle("is-current", team === worms[current]?.team && !gameOver);
+    const active = team === activeTeam && !gameOver;
+    const teamTurn = document.querySelector(`#team-turn-${team}`);
+    teamTurn.textContent = active
+      ? (!multiplayer || team === localTeam ? "YOUR TURN" : "FRIEND'S TURN")
+      : "RIVALS";
+    document.querySelector(`#team-card-${team}`).classList.toggle("is-current", active);
     const list = document.querySelector(`#team-${team}`);
     list.replaceChildren(...worms.filter(worm => worm.team === team).map(worm => {
       const row = document.createElement("div");
@@ -148,6 +163,7 @@ function updateHud() {
       return row;
     }));
   }
+  document.querySelectorAll("[data-power]").forEach(button => { button.disabled = !canLocalAct(); });
 }
 
 function activeWorm() {
@@ -159,13 +175,18 @@ function canAct() {
 }
 
 function canLocalAct() {
-  return canAct() && (!multiplayer || (multiplayer === "host" && localTeam === activeWorm()?.team) || (multiplayer === "guest" && localTeam === activeWorm()?.team));
+  return canAct() && (!multiplayer || activeWorm()?.team === localTeam
+    || (multiplayer === "host" && activeWorm()?.team === 1 && (remoteAction || remoteControls.size > 0)));
+}
+
+function sendAction(action, data = {}) {
+  if (connection?.open) connection.send({ type: "action", action, ...data });
 }
 
 function fire() {
   if (!canLocalAct()) return;
   if (isGuest) {
-    connection?.send({ type: "action", action: "fire" });
+    sendAction("fire");
     return;
   }
   const worm = activeWorm();
@@ -180,6 +201,16 @@ function fire() {
     color: worm.team === 0 ? "#ffc264" : "#b2f3ff"
   };
   setStatus("HERE COMES THE BOOM!");
+  updateHud();
+}
+
+function adjustPower(amount) {
+  if (!canLocalAct()) return;
+  if (isGuest) {
+    sendAction("power", { amount });
+    return;
+  }
+  power = Math.max(0.35, Math.min(1, Math.round((power + amount) * 100) / 100));
   updateHud();
 }
 
@@ -225,7 +256,7 @@ function explode(x, y) {
     if (distance < radius + 15) {
       const damage = Math.max(8, Math.round((1 - distance / (radius + 15)) * 62));
       worm.hp = Math.max(0, worm.hp - damage);
-      worm.x += (dx / (distance || 1)) * (radius - distance) * 0.35;
+      worm.x = Math.max(30, Math.min(WIDTH - 30, worm.x + (dx / (distance || 1)) * (radius - distance) * 0.35));
       if (worm.hp === 0) worm.alive = false;
     }
   }
@@ -237,22 +268,35 @@ function explode(x, y) {
   advanceTurn();
 }
 
-function advanceTurn() {
+function finishMatchIfOver() {
   const livingTeams = new Set(worms.filter(worm => worm.alive).map(worm => worm.team));
-  if (livingTeams.size <= 1) {
-    gameOver = true;
-    const winner = livingTeams.size ? teams[[...livingTeams][0]].name : "Nobody";
-    ui.resultTitle.textContent = livingTeams.size ? `${winner.toUpperCase()} WINS!` : "A DRAW!";
-    ui.resultCopy.textContent = livingTeams.size ? "The island belongs to your team." : "Everybody got a little too excited.";
-    ui.result.hidden = false;
-    setStatus("MATCH COMPLETE");
-    updateHud();
-    return;
+  if (livingTeams.size > 1) return false;
+  gameOver = true;
+  const winner = livingTeams.size ? teams[[...livingTeams][0]].name : "Nobody";
+  ui.resultTitle.textContent = livingTeams.size ? `${winner.toUpperCase()} WINS!` : "A DRAW!";
+  ui.resultCopy.textContent = livingTeams.size ? "The island belongs to your team." : "Everybody got a little too excited.";
+  ui.result.hidden = false;
+  setStatus("MATCH COMPLETE");
+  updateHud();
+  return true;
+}
+
+function nextLivingWorm(startIndex) {
+  const orderIndex = TURN_ORDER.indexOf(startIndex);
+  for (let offset = 1; offset <= TURN_ORDER.length; offset++) {
+    const candidate = TURN_ORDER[(orderIndex + offset) % TURN_ORDER.length];
+    if (worms[candidate].alive) return candidate;
   }
-  for (let attempts = 0; attempts < worms.length; attempts++) {
-    current = (current + 1) % worms.length;
-    if (worms[current].alive) break;
-  }
+  return startIndex;
+}
+
+function advanceTurn() {
+  moving = 0;
+  aimDirection = 0;
+  remoteAction = false;
+  remoteControls.clear();
+  if (finishMatchIfOver()) return;
+  current = nextLivingWorm(current);
   localTeam = 0;
   turn++;
   wind = Math.round(randomBetween(-15, 15));
@@ -261,6 +305,8 @@ function advanceTurn() {
   if (turn >= MAX_TURNS) {
     for (const worm of worms.filter(item => item.alive)) worm.hp = Math.max(0, worm.hp - 4);
     for (const worm of worms.filter(item => item.alive && item.hp === 0)) worm.alive = false;
+    if (finishMatchIfOver()) return;
+    if (!activeWorm()?.alive) current = nextLivingWorm(current);
   }
   updateHud();
 }
@@ -360,6 +406,33 @@ function drawWorm(worm, time) {
   ctx.restore();
 }
 
+function drawAimTrajectory() {
+  if (!canLocalAct() || shot) return;
+  const worm = activeWorm();
+  let x = worm.x + Math.cos(aim) * 19;
+  let y = worm.y - 5 + Math.sin(aim) * 19;
+  let vx = Math.cos(aim) * (245 + power * 365);
+  let vy = Math.sin(aim) * (245 + power * 365);
+  ctx.save();
+  ctx.fillStyle = "#f4f3cd99";
+  for (let step = 0; step < 32; step++) {
+    const dt = 0.06;
+    vx += wind * 2.2 * dt;
+    vy += GRAVITY * dt;
+    x += vx * dt;
+    y += vy * dt;
+    if (x < 0 || x >= WIDTH || y < 0 || y >= HEIGHT) break;
+    if (step % 3 === 0) {
+      ctx.beginPath();
+      ctx.arc(x, y, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (y >= surfaceY(x)
+      || worms.some(item => item.alive && Math.hypot(item.x - x, item.y - y) < 14)) break;
+  }
+  ctx.restore();
+}
+
 function draw() {
   const time = performance.now() / 1000;
   drawBackground(time);
@@ -373,6 +446,7 @@ function draw() {
   }
   ctx.stroke();
   ctx.restore();
+  drawAimTrajectory();
   worms.forEach(worm => drawWorm(worm, time));
   if (shot) {
     ctx.save();
@@ -395,16 +469,25 @@ function update(dt) {
   if (isGuest) return;
   if (shot) {
     shot.life += dt;
+    const previousX = shot.x;
+    const previousY = shot.y;
     shot.vx += wind * 2.2 * dt;
     shot.vy += GRAVITY * dt;
     shot.x += shot.vx * dt;
     shot.y += shot.vy * dt;
-    if (shot.x < 0 || shot.x >= WIDTH || shot.y > HEIGHT - 5 || shot.life > 8) {
+    if (shot.x < 0 || shot.x >= WIDTH || shot.y < 0 || shot.y > HEIGHT - 5 || shot.life > 8) {
       explode(Math.max(8, Math.min(WIDTH - 8, shot.x)), Math.max(30, Math.min(HEIGHT - 15, shot.y)));
     } else {
-      const pixels = terrainCtx.getImageData(Math.round(shot.x), Math.round(shot.y), 1, 1).data;
-      const hitWorm = worms.some(worm => worm.alive && Math.hypot(worm.x - shot.x, worm.y - shot.y) < 14);
-      if (pixels[3] > 0 || hitWorm) explode(shot.x, shot.y);
+      const distance = Math.hypot(shot.x - previousX, shot.y - previousY);
+      const samples = Math.ceil(distance / 4);
+      for (let sample = 1; sample <= samples && shot; sample++) {
+        const progress = sample / samples;
+        const x = previousX + (shot.x - previousX) * progress;
+        const y = previousY + (shot.y - previousY) * progress;
+        const pixels = terrainCtx.getImageData(Math.round(x), Math.round(y), 1, 1).data;
+        const hitWorm = worms.some(worm => worm.alive && Math.hypot(worm.x - x, worm.y - y) < 14);
+        if (pixels[3] > 0 || hitWorm) explode(x, y);
+      }
     }
   } else if (canLocalAct()) {
     const worm = activeWorm();
@@ -417,11 +500,6 @@ function update(dt) {
       aim = worm.team === 0 ? Math.max(-1.48, Math.min(-0.06, aim)) : Math.max(Math.PI + 0.06, Math.min(Math.PI + 1.48, aim));
       worm.angle = aim;
     }
-  }
-  if (canLocalAct()) {
-    power = .66 + (Math.sin(performance.now() / 1000 * 2) + 1) * .13;
-    ui.power.textContent = `${Math.round(power * 100)}%`;
-    ui.powerFill.style.width = `${Math.round(power * 100)}%`;
   }
 }
 
@@ -445,9 +523,10 @@ function setKey(key, down) {
       : normalized === "w" || normalized === "arrowup" ? "aim-up"
       : normalized === "s" || normalized === "arrowdown" ? "aim-down"
       : null;
-    if (action) connection?.send({ type: "action", action, down });
+    if (action) sendAction(action, { down });
     return;
   }
+  if (multiplayer === "host" && activeWorm()?.team !== localTeam) return;
   if (["a", "arrowleft"].includes(normalized)) moving = down ? -1 : (moving === -1 ? 0 : moving);
   if (["d", "arrowright"].includes(normalized)) moving = down ? 1 : (moving === 1 ? 0 : moving);
   if (["arrowup", "w"].includes(normalized)) aimDirection = down ? -1 : (aimDirection === -1 ? 0 : aimDirection);
@@ -455,17 +534,28 @@ function setKey(key, down) {
 }
 
 window.addEventListener("keydown", (event) => {
+  if (event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName))) return;
   if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(event.key)) event.preventDefault();
   if (event.repeat) return;
   setKey(event.key, true);
   if (event.key === " ") {
-    if (isGuest) connection?.send({ type: "action", action: "fire" });
+    if (isGuest) sendAction("fire");
     else fire();
   }
+  if (["q", "e"].includes(event.key.toLowerCase())) adjustPower(event.key.toLowerCase() === "e" ? 0.05 : -0.05);
   if (event.key.toLowerCase() === "r") restartMatch();
 });
-window.addEventListener("keyup", (event) => setKey(event.key, false));
-window.addEventListener("blur", () => { moving = 0; aimDirection = 0; });
+window.addEventListener("keyup", (event) => {
+  if (event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName))) return;
+  setKey(event.key, false);
+});
+window.addEventListener("blur", () => {
+  moving = 0;
+  aimDirection = 0;
+  if (isGuest && connection?.open) {
+    for (const action of ["left", "right", "aim-up", "aim-down"]) sendAction(action, { down: false });
+  }
+});
 ui.fire.addEventListener("click", () => {
   if (isGuest) connection?.send({ type: "action", action: "fire" });
   else fire();
@@ -480,10 +570,13 @@ for (const button of document.querySelectorAll("[data-action]")) {
     for (const name of ["pointerup", "pointercancel", "pointerleave"]) button.addEventListener(name, () => setKey(key, false));
   } else button.addEventListener("click", fire);
 }
+for (const button of document.querySelectorAll("[data-power]")) {
+  button.addEventListener("click", () => adjustPower(Number(button.dataset.power)));
+}
 
 function restartMatch() {
   if (isGuest) {
-    connection?.send({ type: "action", action: "restart" });
+    sendAction("restart");
   } else {
     newMatch();
     if (multiplayer === "host") sendSnapshot();
@@ -570,27 +663,31 @@ function applySnapshot(state) {
 
 function handleHostAction(message) {
   if (message.type !== "action") return;
-  if (activeWorm()?.team !== 1) return;
-  const previousLocalTeam = localTeam;
-  if (message.action === "fire") {
-    localTeam = 1;
-    fire();
-    localTeam = previousLocalTeam;
-  } else if (message.action === "restart") {
+  if (message.action === "restart") {
     newMatch();
-  } else if (message.action === "left") {
-    moving = message.down ? -1 : (moving === -1 ? 0 : moving);
-    localTeam = message.down ? 1 : 0;
-  } else if (message.action === "right") {
-    moving = message.down ? 1 : (moving === 1 ? 0 : moving);
-    localTeam = message.down ? 1 : 0;
-  } else if (message.action === "aim-up") {
-    aimDirection = message.down ? -1 : (aimDirection === -1 ? 0 : aimDirection);
-    localTeam = message.down ? 1 : 0;
-  } else if (message.action === "aim-down") {
-    aimDirection = message.down ? 1 : (aimDirection === 1 ? 0 : aimDirection);
-    localTeam = message.down ? 1 : 0;
+    sendSnapshot();
+    return;
   }
+  if (["left", "right", "aim-up", "aim-down"].includes(message.action)) {
+    if (message.down && activeWorm()?.team !== 1) return;
+    if (message.down) remoteControls.add(message.action);
+    else remoteControls.delete(message.action);
+    moving = remoteControls.has("left") ? -1 : remoteControls.has("right") ? 1 : 0;
+    aimDirection = remoteControls.has("aim-up") ? -1 : remoteControls.has("aim-down") ? 1 : 0;
+    sendSnapshot();
+    return;
+  }
+  if (activeWorm()?.team !== 1) return;
+  if (message.action === "fire") {
+    remoteAction = true;
+    fire();
+    remoteAction = false;
+  } else if (message.action === "power") {
+    remoteAction = true;
+    adjustPower(Math.max(-0.05, Math.min(0.05, Number(message.amount) || 0)));
+    remoteAction = false;
+  }
+  updateHud();
   sendSnapshot();
 }
 
@@ -609,6 +706,23 @@ function inviteUrl(code) {
   const url = new URL(location.href);
   url.searchParams.set("room", code);
   return url.toString();
+}
+
+function leaveOnlineMatch(status) {
+  const activePeer = peer;
+  peer = null;
+  connection = null;
+  multiplayer = null;
+  isGuest = false;
+  localTeam = 0;
+  moving = 0;
+  aimDirection = 0;
+  remoteAction = false;
+  remoteControls.clear();
+  ui.matchMode.textContent = "LOCAL MATCH";
+  setStatus(status);
+  updateHud();
+  if (activePeer && !activePeer.destroyed) activePeer.destroy();
 }
 
 function hostMatch() {
@@ -635,6 +749,9 @@ function hostMatch() {
       sendSnapshot();
     });
     connection.on("data", handleHostAction);
+    connection.on("close", () => {
+      if (connection === incoming) leaveOnlineMatch("FRIEND DISCONNECTED");
+    });
   });
   peer.on("error", (error) => {
     showLobbyStatus(`Could not create the room: ${error.type || "connection error"}`);
@@ -651,8 +768,9 @@ function joinMatch(code) {
   showLobbyStatus(`Connecting to room ${code}...`);
   peer = new Peer({ secure: true });
   peer.on("open", () => {
-    connection = peer.connect(code, { reliable: true });
-    connection.on("open", () => {
+    const outgoing = peer.connect(code, { reliable: true });
+    connection = outgoing;
+    outgoing.on("open", () => {
       multiplayer = "guest";
       isGuest = true;
       localTeam = 1;
@@ -660,15 +778,11 @@ function joinMatch(code) {
       history.replaceState({}, "", inviteUrl(code));
       ui.dialog.close();
     });
-    connection.on("data", (message) => {
+    outgoing.on("data", (message) => {
       if (message.type === "state") applySnapshot(message.state);
     });
-    connection.on("close", () => {
-      multiplayer = null;
-      isGuest = false;
-      localTeam = 0;
-      ui.matchMode.textContent = "LOCAL MATCH";
-      setStatus("FRIEND DISCONNECTED");
+    outgoing.on("close", () => {
+      if (connection === outgoing) leaveOnlineMatch("FRIEND DISCONNECTED");
     });
   });
   peer.on("error", (error) => {
@@ -689,8 +803,14 @@ ui.roomCode.addEventListener("keydown", (event) => {
 ui.copyRoom.addEventListener("click", async () => {
   const code = new URL(location.href).searchParams.get("room");
   if (!code) return;
-  await navigator.clipboard?.writeText(inviteUrl(code));
-  ui.lobbyStatusText.textContent = `Invite link copied. Send it to your friend. Room: ${code}`;
+  const url = inviteUrl(code);
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error("Clipboard access is unavailable");
+    await navigator.clipboard.writeText(url);
+    ui.lobbyStatusText.textContent = `Invite link copied. Send it to your friend. Room: ${code}`;
+  } catch {
+    ui.lobbyStatusText.textContent = `Copy this invite link and send it to your friend:\n${url}`;
+  }
 });
 
 const roomFromUrl = new URL(location.href).searchParams.get("room");

@@ -1,4 +1,4 @@
-const CACHE = "burrow-brawl-v1";
+const CACHE = "burrow-brawl-v2";
 const APP_SHELL = [
   "./",
   "./index.html",

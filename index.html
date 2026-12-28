@@ -32,7 +32,7 @@
           <div class="terrain-chip"><span aria-hidden="true">◈</span> ISLAND 01</div>
         </div>
         <div class="arena-bottom">
-          <span class="hint"><kbd>A</kbd><kbd>D</kbd> MOVE <i>·</i> <kbd>↑</kbd><kbd>↓</kbd> AIM <i>·</i> <kbd>SPACE</kbd> FIRE</span>
+          <span class="hint"><kbd>A</kbd><kbd>D</kbd> MOVE <i>·</i> <kbd>↑</kbd><kbd>↓</kbd> AIM <i>·</i> <kbd>Q</kbd><kbd>E</kbd> POWER <i>·</i> <kbd>SPACE</kbd> FIRE</span>
           <span class="shot-status" id="status">TAKE YOUR SHOT</span>
         </div>
         <div class="result-overlay" id="result" hidden>
@@ -49,7 +49,11 @@
           <div class="weapon-heading"><span class="weapon-icon">✹</span><div><p>SELECTED GADGET</p><h2>Pop Rocket <span>∞</span></h2></div></div>
           <p class="weapon-desc">A bouncy burst of paint. Reshapes the ground and sends rivals flying.</p>
           <div class="power-row"><span>LAUNCH POWER</span><b id="power-label">72%</b></div>
-          <div class="power-track"><span id="power-fill"></span></div>
+          <div class="power-controls">
+            <button type="button" data-power="-0.05" aria-label="Reduce launch power">−</button>
+            <div class="power-track"><span id="power-fill"></span></div>
+            <button type="button" data-power="0.05" aria-label="Increase launch power">+</button>
+          </div>
           <button class="fire-button" id="fire" type="button"><span>✦</span> FIRE AWAY <kbd>SPACE</kbd></button>
         </div>
         <div class="team-card team-blue" id="team-card-1">

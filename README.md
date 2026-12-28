@@ -8,6 +8,7 @@ Open `index.html` from a local web server or publish this repository with GitHub
 
 - **A / D** or **← / →**: move the active brawler
 - **↑ / ↓**: adjust aim
+- **Q / E**: lower / raise launch power
 - **Space**: fire
 - **R**: start a new match
 - On touch screens, use the on-screen controls
@@ -17,7 +18,7 @@ Each shot ends the active brawler's turn after the projectile lands. The final t
 ## Included in this version
 
 - Two local teams with two brawlers each, health bars, turn indicators, and win detection
-- Procedurally varied island terrain, aim and power controls, wind, animated projectiles, and destructible blast craters
+- Alternating team turns, hand-adjustable launch power, a projected trajectory preview, wind, and destructible blast craters
 - Responsive Canvas interface, keyboard and touch controls, and a resettable match
 - Installable web-app manifest and a versioned offline cache for the included static files
 
